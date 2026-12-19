@@ -1,0 +1,1205 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>행운의 선물 룰렛</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Pretendard Font -->
+  <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.min.css" />
+  <style>
+    body {
+      font-family: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, system-ui, Roboto, "Helvetica Neue", "Segoe UI", "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif;
+      background: linear-gradient(135deg, #fff8f0 0%, #fef3c7 45%, #fce7f3 100%);
+      min-height: 100vh;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* Glassmorphism Card */
+    .glass-card {
+      background: rgba(255, 255, 255, 0.88);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.9);
+    }
+
+    /* Wheel Pointer Shadow & Bounce */
+    .pointer-bounce {
+      animation: pointerTick 0.12s ease-out;
+    }
+    @keyframes pointerTick {
+      0% { transform: translateX(-50%) rotate(0deg); }
+      50% { transform: translateX(-50%) rotate(-18deg); }
+      100% { transform: translateX(-50%) rotate(0deg); }
+    }
+
+    /* Toast Animation */
+    .toast-enter {
+      animation: toastSlideUp 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    @keyframes toastSlideUp {
+      from { opacity: 0; transform: translate(-50%, 16px); }
+      to { opacity: 1; transform: translate(-50%, 0); }
+    }
+
+    /* Modal Scale Animation */
+    .modal-pop {
+      animation: modalPop 0.28s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+    }
+    @keyframes modalPop {
+      from { opacity: 0; transform: scale(0.92); }
+      to { opacity: 1; transform: scale(1); }
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #d1d5db;
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased overflow-x-hidden pb-12">
+
+  <!-- Confetti Canvas (Overlay) -->
+  <canvas id="confettiCanvas" class="fixed inset-0 w-full h-full pointer-events-none z-50"></canvas>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-[100] hidden px-5 py-3 rounded-2xl bg-slate-900/95 text-white text-sm font-medium shadow-2xl whitespace-nowrap">
+    알림 메시지
+  </div>
+
+  <!-- Top Right Floating Controls (Sound & Admin Gear) -->
+  <div class="fixed top-4 right-4 z-40 flex items-center gap-2">
+    <button id="muteBtn" title="소리 켜기/끄기" class="w-10 h-10 rounded-full glass-card shadow-md flex items-center justify-center text-lg hover:scale-105 active:scale-95 transition">
+      🔊
+    </button>
+    <button id="adminBtn" title="관리자 설정" class="w-10 h-10 rounded-full glass-card shadow-md flex items-center justify-center text-lg opacity-60 hover:opacity-100 hover:scale-105 active:scale-95 transition">
+      ⚙️
+    </button>
+  </div>
+
+  <!-- Main Container -->
+  <main class="max-w-lg mx-auto px-4 pt-8 flex flex-col items-center">
+
+    <!-- Header -->
+    <header class="text-center mb-5 w-full">
+      <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-100 border border-amber-200 text-amber-800 text-xs font-bold mb-2 shadow-sm">
+        <span>✨</span> 실시간 당첨 이벤트
+      </div>
+      <h1 class="text-3xl sm:text-4xl font-extrabold tracking-tight bg-gradient-to-r from-amber-600 via-rose-500 to-purple-600 bg-clip-text text-transparent">
+        행운의 선물 룰렛
+      </h1>
+      <p class="text-sm text-slate-600 mt-1.5">이름을 입력하고 룰렛을 돌려 행운의 주인공이 되어보세요!</p>
+    </header>
+
+    <!-- Roulette Wheel Card -->
+    <section class="w-full glass-card rounded-3xl p-5 sm:p-6 shadow-xl flex flex-col items-center mb-5">
+
+      <!-- Wheel Container -->
+      <div class="relative w-full max-w-[340px] aspect-square flex items-center justify-center my-2">
+        <!-- Pointer -->
+        <div id="wheelPointer" class="absolute -top-3 left-1/2 -translate-x-1/2 z-20 drop-shadow-md pointer-events-none">
+          <svg width="36" height="42" viewBox="0 0 36 42" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M18 40L3 10C1.5 6 4.5 2 9 2H27C31.5 2 34.5 6 33 10L18 40Z" fill="#EF4444" stroke="#FFFFFF" stroke-width="3" stroke-linejoin="round"/>
+            <circle cx="18" cy="11" r="4" fill="#FEF08A"/>
+          </svg>
+        </div>
+
+        <!-- Outer Decorative Rim -->
+        <div class="w-full h-full rounded-full p-2.5 bg-gradient-to-br from-amber-300 via-yellow-200 to-amber-500 shadow-inner flex items-center justify-center">
+          <div class="relative w-full h-full rounded-full bg-white shadow-lg overflow-hidden">
+            <canvas id="wheelCanvas" class="w-full h-full block"></canvas>
+          </div>
+        </div>
+
+        <!-- Center Hub -->
+        <div class="absolute inset-0 flex items-center justify-center pointer-events-none z-10">
+          <div class="w-12 h-12 rounded-full bg-white border-4 border-amber-400 shadow-lg flex items-center justify-center text-xl">
+            🎁
+          </div>
+        </div>
+      </div>
+
+      <!-- Participant Input & Spin Button -->
+      <div class="w-full mt-5 space-y-3">
+        <div>
+          <input
+            type="text"
+            id="participantName"
+            maxlength="20"
+            placeholder="이름 또는 학번을 입력하세요"
+            class="w-full px-4 py-3.5 rounded-2xl bg-slate-50 border-2 border-slate-200 focus:border-amber-400 focus:bg-white focus:outline-none text-center font-semibold text-slate-800 placeholder-slate-400 transition"
+          />
+        </div>
+        <button
+          id="spinBtn"
+          class="w-full py-4 rounded-2xl bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 hover:from-amber-600 hover:to-rose-600 active:scale-[0.98] text-white font-extrabold text-lg shadow-lg shadow-orange-200 transition disabled:opacity-50 disabled:cursor-not-allowed"
+        >
+          돌리기! 🎲
+        </button>
+      </div>
+
+      <!-- Kakao Invite Link Copy Button -->
+      <button
+        id="shareBtn"
+        class="w-full mt-3 py-3 rounded-2xl bg-[#FEE500] hover:bg-[#FADA0A] active:scale-[0.98] text-[#191919] font-bold text-sm shadow-sm flex items-center justify-center gap-2 transition"
+      >
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M12 3C6.48 3 2 6.58 2 11C2 13.84 3.84 16.34 6.62 17.72L5.68 21.18C5.59 21.5 5.95 21.75 6.22 21.57L10.33 18.84C10.88 18.91 11.43 18.95 12 18.95C17.52 18.95 22 15.37 22 10.95C22 6.58 17.52 3 12 3Z"/>
+        </svg>
+        카카오톡 초대 링크 복사
+      </button>
+
+      <!-- Sync Status Indicator -->
+      <div class="mt-3 flex items-center gap-1.5 text-[11px] text-slate-400">
+        <span id="syncDot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
+        <span id="syncText">실시간 연결 중...</span>
+      </div>
+    </section>
+
+    <!-- Recent Winners List -->
+    <section class="w-full glass-card rounded-3xl p-5 shadow-lg">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="text-base font-bold text-slate-800 flex items-center gap-1.5">
+          <span>🏆</span> 최근 당첨 현황
+        </h2>
+        <span id="totalSpinsBadge" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-slate-500">총 0회</span>
+      </div>
+      <div id="recentWinnersList" class="space-y-2 max-h-72 overflow-y-auto pr-1">
+        <div class="text-center py-6 text-sm text-slate-400">아직 당첨 기록이 없습니다. 첫 번째 주인공이 되어보세요!</div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Result Modal -->
+  <div id="resultModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+    <div class="modal-pop w-full max-w-sm bg-white rounded-3xl p-6 text-center shadow-2xl border border-amber-100">
+      <div id="resultEmoji" class="text-6xl mb-3">🎉</div>
+      <p id="resultSubtitle" class="text-sm font-semibold text-amber-600 mb-1">축하합니다!</p>
+      <h3 id="resultTitle" class="text-2xl font-extrabold text-slate-900 mb-2">상품명</h3>
+      <p id="resultParticipant" class="text-xs text-slate-500 mb-6"></p>
+      <button id="closeResultBtn" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-500 to-rose-500 text-white font-bold shadow-md hover:opacity-95 active:scale-95 transition">
+        확인
+      </button>
+    </div>
+  </div>
+
+  <!-- Admin Password Modal -->
+  <div id="passwordModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+    <div class="modal-pop w-full max-w-xs bg-white rounded-3xl p-6 shadow-2xl">
+      <h3 class="text-lg font-bold text-slate-800 mb-1 flex items-center gap-2">
+        <span>🔐</span> 관리자 인증
+      </h3>
+      <p class="text-xs text-slate-500 mb-4">호스트 비밀번호를 입력하세요.</p>
+      <input
+        type="password"
+        id="adminPasswordInput"
+        placeholder="비밀번호"
+        class="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 focus:border-slate-800 focus:outline-none text-center font-bold tracking-widest mb-3"
+      />
+      <p id="passwordError" class="text-xs text-rose-500 text-center mb-3 hidden">비밀번호가 일치하지 않습니다.</p>
+      <div class="flex gap-2">
+        <button id="cancelPasswordBtn" class="flex-1 py-2.5 rounded-xl bg-slate-100 text-slate-600 font-semibold text-sm hover:bg-slate-200 transition">취소</button>
+        <button id="submitPasswordBtn" class="flex-1 py-2.5 rounded-xl bg-slate-900 text-white font-semibold text-sm hover:bg-slate-800 transition">확인</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Admin Panel Modal -->
+  <div id="adminModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/70 backdrop-blur-sm p-2 sm:p-4">
+    <div class="modal-pop w-full max-w-3xl max-h-[92vh] bg-white rounded-3xl shadow-2xl flex flex-col overflow-hidden">
+
+      <!-- Admin Header -->
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+        <div>
+          <h3 class="text-lg font-extrabold text-slate-800 flex items-center gap-2">
+            <span>⚙️</span> 호스트 관리자 패널
+          </h3>
+          <p class="text-[11px] text-slate-500">여기서 설정한 확률과 재고는 참여자에게 절대 보이지 않습니다.</p>
+        </div>
+        <button id="closeAdminBtn" class="w-9 h-9 rounded-full bg-white border border-slate-200 flex items-center justify-center text-slate-500 hover:bg-slate-100 transition">✕</button>
+      </div>
+
+      <!-- Admin Tabs -->
+      <div class="flex border-b border-slate-100 px-4 bg-white">
+        <button class="admin-tab px-4 py-3 text-sm font-bold border-b-2 border-slate-900 text-slate-900" data-tab="items">상품 & 확률 설정</button>
+        <button class="admin-tab px-4 py-3 text-sm font-semibold border-b-2 border-transparent text-slate-400 hover:text-slate-600" data-tab="logs">당첨 기록 관리</button>
+        <button class="admin-tab px-4 py-3 text-sm font-semibold border-b-2 border-transparent text-slate-400 hover:text-slate-600" data-tab="system">기본 설정</button>
+      </div>
+
+      <!-- Admin Body (Scrollable) -->
+      <div class="p-4 sm:p-5 overflow-y-auto flex-1 space-y-5">
+
+        <!-- Tab 1: Items & Probabilities -->
+        <div id="tab-items" class="admin-tab-content space-y-4">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold text-slate-500">가중치(숫자)를 입력하면 실제 확률(%)이 자동 계산됩니다.</span>
+            <button id="addItemBtn" class="px-3 py-1.5 rounded-xl bg-amber-100 text-amber-800 hover:bg-amber-200 text-xs font-bold transition">+ 상품 추가</button>
+          </div>
+
+          <div class="overflow-x-auto border border-slate-200 rounded-2xl">
+            <table class="w-full text-sm text-left min-w-[540px]">
+              <thead class="bg-slate-50 text-xs text-slate-500 uppercase">
+                <tr>
+                  <th class="px-3 py-2.5">색상</th>
+                  <th class="px-3 py-2.5">상품명</th>
+                  <th class="px-3 py-2.5 w-24">가중치</th>
+                  <th class="px-3 py-2.5 w-20 text-right">실제 확률</th>
+                  <th class="px-3 py-2.5 w-36">재고 (무제한 가능)</th>
+                  <th class="px-3 py-2.5 w-12 text-center">삭제</th>
+                </tr>
+              </thead>
+              <tbody id="adminItemsTbody" class="divide-y divide-slate-100 bg-white">
+                <!-- Populated by JS -->
+              </tbody>
+            </table>
+          </div>
+
+          <div class="bg-amber-50 border border-amber-200 rounded-2xl p-3 text-xs text-amber-800 flex items-start gap-2">
+            <span>💡</span>
+            <div>
+              <strong>재고 소진 안내:</strong> 재고가 0이 된 상품은 자동으로 추첨 후보에서 제외되며, 나머지 상품들의 확률이 비율대로 재계산됩니다. 룰렛 칸 크기는 참여자 화면에서 항상 동일하게 유지됩니다.
+            </div>
+          </div>
+        </div>
+
+        <!-- Tab 2: Logs Management -->
+        <div id="tab-logs" class="admin-tab-content hidden space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span id="adminLogsCount" class="text-xs font-bold text-slate-600">전체 기록 0건</span>
+            <div class="flex gap-2">
+              <button id="exportCsvBtn" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition">기록 CSV 다운로드</button>
+              <button id="resetLogsBtn" class="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 text-xs font-bold transition">기록 전체 초기화</button>
+            </div>
+          </div>
+
+          <div class="overflow-x-auto border border-slate-200 rounded-2xl max-h-80 overflow-y-auto">
+            <table class="w-full text-sm text-left">
+              <thead class="bg-slate-50 text-xs text-slate-500 sticky top-0">
+                <tr>
+                  <th class="px-3 py-2.5">No.</th>
+                  <th class="px-3 py-2.5">참여자</th>
+                  <th class="px-3 py-2.5">당첨 상품</th>
+                  <th class="px-3 py-2.5">일시</th>
+                </tr>
+              </thead>
+              <tbody id="adminLogsTbody" class="divide-y divide-slate-100 bg-white text-xs">
+                <!-- Populated by JS -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Tab 3: System Settings -->
+        <div id="tab-system" class="admin-tab-content hidden space-y-4">
+          <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-4">
+            <div>
+              <h4 class="text-sm font-bold text-slate-800">동일 이름 중복 참여 제한</h4>
+              <p class="text-xs text-slate-500 mt-0.5">켜두면 이미 돌린 이름(학번)으로는 다시 돌릴 수 없습니다.</p>
+            </div>
+            <label class="relative inline-flex items-center cursor-pointer shrink-0">
+              <input type="checkbox" id="preventDuplicateToggle" class="sr-only peer">
+              <div class="w-11 h-6 bg-slate-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-slate-900"></div>
+            </label>
+          </div>
+
+          <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
+            <h4 class="text-sm font-bold text-slate-800">관리자 비밀번호 변경</h4>
+            <p class="text-xs text-slate-500">비워두면 기존 비밀번호가 유지됩니다. (기본값: 1234)</p>
+            <input
+              type="password"
+              id="newAdminPasswordInput"
+              placeholder="새 비밀번호 입력"
+              class="w-full sm:w-64 px-3.5 py-2 rounded-xl bg-white border border-slate-300 focus:border-slate-800 focus:outline-none text-sm"
+            />
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Admin Footer -->
+      <div class="px-5 py-3.5 border-t border-slate-100 bg-slate-50 flex items-center justify-end gap-2">
+        <button id="cancelAdminBtn" class="px-4 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-600 font-semibold text-sm hover:bg-slate-100 transition">닫기</button>
+        <button id="saveSettingsBtn" class="px-6 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm shadow-md transition">설정 저장</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Custom Confirm Modal (For Resetting Logs) -->
+  <div id="confirmModal" class="fixed inset-0 z-[60] hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+    <div class="modal-pop w-full max-w-xs bg-white rounded-3xl p-6 text-center shadow-2xl">
+      <div class="text-4xl mb-2">⚠️</div>
+      <h3 class="text-base font-bold text-slate-800 mb-1">기록 전체 초기화</h3>
+      <p class="text-xs text-slate-500 mb-5">모든 당첨 기록이 영구적으로 삭제됩니다.<br>계속하시겠습니까?</p>
+      <div class="flex gap-2">
+        <button id="confirmCancelBtn" class="flex-1 py-2.5 rounded-xl bg-slate-100 text-slate-600 font-semibold text-sm hover:bg-slate-200 transition">취소</button>
+        <button id="confirmOkBtn" class="flex-1 py-2.5 rounded-xl bg-rose-600 text-white font-semibold text-sm hover:bg-rose-700 transition">초기화</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, setDoc, addDoc, deleteDoc, onSnapshot, collection, getDocs, runTransaction } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // --- Default Preset Data ---
+    const DEFAULT_ITEMS = [
+      { id: "i1", name: "50,000원", weight: 2, stock: 1, unlimited: false, color: "#FCA5A5" },
+      { id: "i2", name: "30,000원", weight: 5, stock: 2, unlimited: false, color: "#FDBA74" },
+      { id: "i3", name: "10,000원", weight: 10, stock: 5, unlimited: false, color: "#FDE047" },
+      { id: "i4", name: "5,000원", weight: 15, stock: 10, unlimited: false, color: "#86EFAC" },
+      { id: "i5", name: "야자소토면제권", weight: 10, stock: 3, unlimited: false, color: "#67E8F9" },
+      { id: "i6", name: "자리선택권", weight: 13, stock: 5, unlimited: false, color: "#93C5FD" },
+      { id: "i7", name: "상품복제권", weight: 5, stock: 2, unlimited: false, color: "#D8B4FE" },
+      { id: "i8", name: "꽝", weight: 40, stock: 0, unlimited: true, color: "#E2E8F0" }
+    ];
+
+    // --- App State ---
+    let appState = {
+      items: JSON.parse(JSON.stringify(DEFAULT_ITEMS)),
+      adminPassword: "1234",
+      preventDuplicate: false,
+      logs: []
+    };
+
+    let draftItems = []; // Used inside Admin Panel before saving
+    let currentRotation = 0; // radians
+    let isSpinning = false;
+    let isMuted = false;
+
+    // --- Firebase Variables ---
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+    let db = null;
+    let auth = null;
+    let currentUser = null;
+    let firebaseReady = false;
+
+    // --- DOM Elements ---
+    const wheelCanvas = document.getElementById('wheelCanvas');
+    const ctx = wheelCanvas.getContext('2d');
+    const wheelPointer = document.getElementById('wheelPointer');
+    const participantInput = document.getElementById('participantName');
+    const spinBtn = document.getElementById('spinBtn');
+    const shareBtn = document.getElementById('shareBtn');
+    const muteBtn = document.getElementById('muteBtn');
+    const adminBtn = document.getElementById('adminBtn');
+    const syncDot = document.getElementById('syncDot');
+    const syncText = document.getElementById('syncText');
+    const recentWinnersList = document.getElementById('recentWinnersList');
+    const totalSpinsBadge = document.getElementById('totalSpinsBadge');
+
+    // Modals
+    const resultModal = document.getElementById('resultModal');
+    const passwordModal = document.getElementById('passwordModal');
+    const adminModal = document.getElementById('adminModal');
+    const confirmModal = document.getElementById('confirmModal');
+
+    // --- Web Audio API Synthesizer ---
+    let audioCtx = null;
+    function getAudioContext() {
+      if (!audioCtx) {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        if (AudioContext) audioCtx = new AudioContext();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+      return audioCtx;
+    }
+
+    function playTickSound() {
+      if (isMuted) return;
+      try {
+        const ac = getAudioContext();
+        if (!ac) return;
+        const osc = ac.createOscillator();
+        const gain = ac.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(620, ac.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(220, ac.currentTime + 0.04);
+        gain.gain.setValueAtTime(0.15, ac.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + 0.045);
+        osc.connect(gain);
+        gain.connect(ac.destination);
+        osc.start();
+        osc.stop(ac.currentTime + 0.05);
+      } catch (e) {}
+    }
+
+    function playWinFanfare(isLose = false) {
+      if (isMuted) return;
+      try {
+        const ac = getAudioContext();
+        if (!ac) return;
+        const notes = isLose ? [330, 293.66, 261.63] : [523.25, 659.25, 783.99, 1046.5];
+        notes.forEach((freq, idx) => {
+          const osc = ac.createOscillator();
+          const gain = ac.createGain();
+          osc.type = isLose ? 'sine' : 'triangle';
+          const startTime = ac.currentTime + idx * (isLose ? 0.14 : 0.1);
+          osc.frequency.setValueAtTime(freq, startTime);
+          gain.gain.setValueAtTime(0.001, startTime);
+          gain.gain.linearRampToValueAtTime(0.18, startTime + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.001, startTime + (isLose ? 0.35 : 0.45));
+          osc.connect(gain);
+          gain.connect(ac.destination);
+          osc.start(startTime);
+          osc.stop(startTime + 0.5);
+        });
+      } catch (e) {}
+    }
+
+    // --- Toast Helper ---
+    let toastTimer = null;
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      toast.textContent = msg;
+      toast.classList.remove('hidden');
+      toast.classList.add('toast-enter');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.add('hidden');
+        toast.classList.remove('toast-enter');
+      }, 2800);
+    }
+
+    // --- Confetti Animation ---
+    const confettiCanvas = document.getElementById('confettiCanvas');
+    const cCtx = confettiCanvas.getContext('2d');
+    let confettiParticles = [];
+    let confettiAnimId = null;
+
+    function launchConfetti() {
+      confettiCanvas.width = window.innerWidth;
+      confettiCanvas.height = window.innerHeight;
+      const colors = ['#F59E0B', '#EF4444', '#10B981', '#3B82F6', '#8B5CF6', '#EC4899'];
+      confettiParticles = Array.from({ length: 120 }, () => ({
+        x: window.innerWidth / 2 + (Math.random() - 0.5) * 120,
+        y: window.innerHeight * 0.45,
+        vx: (Math.random() - 0.5) * 14,
+        vy: Math.random() * -14 - 4,
+        size: Math.random() * 8 + 4,
+        color: colors[Math.floor(Math.random() * colors.length)],
+        rotation: Math.random() * 360,
+        vr: (Math.random() - 0.5) * 12,
+        gravity: 0.35,
+        alpha: 1
+      }));
+
+      if (confettiAnimId) cancelAnimationFrame(confettiAnimId);
+      function animateConfetti() {
+        cCtx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+        let active = 0;
+        confettiParticles.forEach(p => {
+          p.vy += p.gravity;
+          p.x += p.vx;
+          p.y += p.vy;
+          p.rotation += p.vr;
+          p.alpha -= 0.008;
+          if (p.alpha > 0 && p.y < confettiCanvas.height + 20) {
+            active++;
+            cCtx.save();
+            cCtx.globalAlpha = Math.max(0, p.alpha);
+            cCtx.translate(p.x, p.y);
+            cCtx.rotate((p.rotation * Math.PI) / 180);
+            cCtx.fillStyle = p.color;
+            cCtx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.6);
+            cCtx.restore();
+          }
+        });
+        if (active > 0) {
+          confettiAnimId = requestAnimationFrame(animateConfetti);
+        } else {
+          cCtx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+        }
+      }
+      animateConfetti();
+    }
+
+    // --- Wheel Drawing (ALL segments equal size!) ---
+    function resizeWheelCanvas() {
+      const parent = wheelCanvas.parentElement;
+      const size = parent.clientWidth || 300;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      wheelCanvas.width = size * dpr;
+      wheelCanvas.height = size * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      drawWheel();
+    }
+
+    function drawWheel() {
+      const items = appState.items;
+      if (!items || items.length === 0) return;
+
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const size = wheelCanvas.width / dpr;
+      const center = size / 2;
+      const radius = center - 2;
+      const sliceAngle = (2 * Math.PI) / items.length;
+
+      ctx.clearRect(0, 0, size, size);
+      ctx.save();
+      ctx.translate(center, center);
+      ctx.rotate(currentRotation);
+
+      items.forEach((item, i) => {
+        const startAngle = i * sliceAngle - Math.PI / 2;
+        const endAngle = startAngle + sliceAngle;
+
+        // Draw equal slice
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.arc(0, 0, radius, startAngle, endAngle);
+        ctx.closePath();
+        ctx.fillStyle = item.color || '#E2E8F0';
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = '#FFFFFF';
+        ctx.stroke();
+
+        // Draw label text
+        ctx.save();
+        ctx.rotate(startAngle + sliceAngle / 2);
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = '#1E293B';
+
+        const fontSize = Math.max(10, Math.min(14, size / 24));
+        ctx.font = `700 ${fontSize}px "Pretendard Variable", sans-serif`;
+
+        let label = item.name;
+        if (label.length > 9) label = label.slice(0, 8) + '…';
+        ctx.fillText(label, radius - 16, 0);
+        ctx.restore();
+      });
+
+      ctx.restore();
+    }
+
+    // --- Weighted Random Selection (Hidden from Participant) ---
+    function pickWeightedWinnerIndex() {
+      const items = appState.items;
+      // Filter eligible items: weight > 0 and (unlimited or stock > 0)
+      const eligible = [];
+      let totalWeight = 0;
+
+      items.forEach((item, idx) => {
+        const w = Math.max(0, Number(item.weight) || 0);
+        const hasStock = item.unlimited || Number(item.stock) > 0;
+        if (w > 0 && hasStock) {
+          eligible.push({ idx, weight: w });
+          totalWeight += w;
+        }
+      });
+
+      if (eligible.length === 0 || totalWeight <= 0) {
+        return -1; // No eligible prizes left
+      }
+
+      let rand = Math.random() * totalWeight;
+      for (const entry of eligible) {
+        if (rand < entry.weight) {
+          return entry.idx;
+        }
+        rand -= entry.weight;
+      }
+      return eligible[eligible.length - 1].idx;
+    }
+
+    // --- Spin Logic ---
+    async function handleSpin() {
+      if (isSpinning) return;
+      const name = participantInput.value.trim();
+      if (!name) {
+        showToast("이름 또는 학번을 입력해주세요!");
+        participantInput.focus();
+        return;
+      }
+
+      if (appState.preventDuplicate) {
+        const alreadySpun = appState.logs.some(log => log.name.trim().toLowerCase() === name.toLowerCase());
+        if (alreadySpun) {
+          showToast("이미 참여하신 이름입니다! (중복 참여 제한)");
+          return;
+        }
+      }
+
+      const winnerIndex = pickWeightedWinnerIndex();
+      if (winnerIndex === -1) {
+        showToast("현재 추첨 가능한 상품이 없습니다. 관리자에게 문의하세요.");
+        return;
+      }
+
+      const winnerItem = appState.items[winnerIndex];
+      isSpinning = true;
+      spinBtn.disabled = true;
+      participantInput.disabled = true;
+
+      // Unlock audio context on user gesture
+      getAudioContext();
+
+      // Calculate exact landing angle so pointer (top, -PI/2) points inside winnerIndex slice
+      const count = appState.items.length;
+      const sliceAngle = (2 * Math.PI) / count;
+      const margin = sliceAngle * 0.14;
+      const randomOffset = margin + Math.random() * (sliceAngle - 2 * margin);
+      const targetSliceAngle = winnerIndex * sliceAngle + randomOffset;
+
+      // We want (targetSliceAngle + finalRotation) % 2PI === 0
+      const fullSpins = 6 * 2 * Math.PI;
+      const currentMod = currentRotation % (2 * Math.PI);
+      const targetRotationMod = (2 * Math.PI - targetSliceAngle) % (2 * Math.PI);
+      let delta = targetRotationMod - currentMod;
+      if (delta <= 0) delta += 2 * Math.PI;
+
+      const startRotation = currentRotation;
+      const endRotation = startRotation + fullSpins + delta;
+      const duration = 4600; // ms
+      const startTime = performance.now();
+      let lastSlicePassed = -1;
+
+      function animateSpin(now) {
+        const elapsed = now - startTime;
+        const t = Math.min(1, elapsed / duration);
+        // Smooth ease-out quintic
+        const eased = 1 - Math.pow(1 - t, 5);
+        currentRotation = startRotation + (endRotation - startRotation) * eased;
+        drawWheel();
+
+        // Trigger tick sound when passing segment boundary
+        const normalizedAngle = ((2 * Math.PI - (currentRotation % (2 * Math.PI))) % (2 * Math.PI));
+        const currentSlice = Math.floor(normalizedAngle / sliceAngle);
+        if (currentSlice !== lastSlicePassed) {
+          lastSlicePassed = currentSlice;
+          playTickSound();
+          wheelPointer.classList.remove('pointer-bounce');
+          void wheelPointer.offsetWidth;
+          wheelPointer.classList.add('pointer-bounce');
+        }
+
+        if (t < 1) {
+          requestAnimationFrame(animateSpin);
+        } else {
+          currentRotation = endRotation % (2 * Math.PI);
+          drawWheel();
+          onSpinComplete(name, winnerItem, winnerIndex);
+        }
+      }
+
+      requestAnimationFrame(animateSpin);
+    }
+
+    async function onSpinComplete(participantName, winnerItem, winnerIndex) {
+      const isLose = winnerItem.name.includes("꽝") || winnerItem.name.includes("다음 기회");
+      playWinFanfare(isLose);
+      if (!isLose) launchConfetti();
+
+      // Update Result Modal
+      document.getElementById('resultEmoji').textContent = isLose ? "😢" : "🎉";
+      document.getElementById('resultSubtitle').textContent = isLose ? "아쉽네요!" : "축하합니다!";
+      document.getElementById('resultTitle').textContent = winnerItem.name;
+      document.getElementById('resultParticipant').textContent = `${participantName}님의 당첨 결과`;
+      resultModal.classList.remove('hidden');
+      resultModal.classList.add('flex');
+
+      // Persist result & decrement stock in Firebase
+      const newLog = {
+        name: participantName,
+        prize: winnerItem.name,
+        timestamp: Date.now()
+      };
+
+      if (firebaseReady && currentUser) {
+        try {
+          const settingsRef = doc(db, 'artifacts', appId, 'public', 'data', 'roulette_settings', 'main');
+          const logsRef = collection(db, 'artifacts', appId, 'public', 'data', 'roulette_logs');
+
+          await addDoc(logsRef, newLog);
+
+          if (!winnerItem.unlimited) {
+            await runTransaction(db, async (tx) => {
+              const snap = await tx.get(settingsRef);
+              if (!snap.exists()) return;
+              const data = snap.data();
+              const updatedItems = [...(data.items || [])];
+              const idx = updatedItems.findIndex(it => it.id === winnerItem.id);
+              if (idx !== -1 && !updatedItems[idx].unlimited && updatedItems[idx].stock > 0) {
+                updatedItems[idx].stock -= 1;
+                tx.update(settingsRef, { items: updatedItems });
+              }
+            });
+          }
+        } catch (err) {
+          console.error("Failed to save result:", err);
+          showToast("결과 저장 중 오류가 발생했습니다.");
+        }
+      } else {
+        // Fallback local update
+        appState.logs.unshift(newLog);
+        if (!winnerItem.unlimited && winnerItem.stock > 0) {
+          appState.items[winnerIndex].stock -= 1;
+        }
+        renderRecentWinners();
+      }
+
+      isSpinning = false;
+      spinBtn.disabled = false;
+      participantInput.disabled = false;
+    }
+
+    // --- Render Recent Winners ---
+    function formatDateTime(ts) {
+      const d = new Date(ts);
+      const pad = n => String(n).padStart(2, '0');
+      return `${d.getFullYear()}.${pad(d.getMonth() + 1)}.${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, s => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[s]));
+    }
+
+    function renderRecentWinners() {
+      const logs = [...appState.logs].sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+      totalSpinsBadge.textContent = `총 ${logs.length}회`;
+
+      if (logs.length === 0) {
+        recentWinnersList.innerHTML = `<div class="text-center py-6 text-sm text-slate-400">아직 당첨 기록이 없습니다. 첫 번째 주인공이 되어보세요!</div>`;
+        return;
+      }
+
+      recentWinnersList.innerHTML = logs.slice(0, 30).map((log, i) => `
+        <div class="flex items-center justify-between px-3.5 py-2.5 rounded-2xl bg-slate-50/80 border border-slate-100">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span class="w-6 h-6 rounded-full bg-amber-100 text-amber-700 text-xs font-bold flex items-center justify-center shrink-0">${i + 1}</span>
+            <div class="min-w-0">
+              <div class="text-sm font-bold text-slate-800 truncate">${escapeHtml(log.name)}</div>
+              <div class="text-[11px] text-slate-400">${formatDateTime(log.timestamp)}</div>
+            </div>
+          </div>
+          <span class="px-2.5 py-1 rounded-xl bg-white border border-amber-200 text-amber-700 text-xs font-bold shrink-0 shadow-sm">
+            ${escapeHtml(log.prize)}
+          </span>
+        </div>
+      `).join('');
+    }
+
+    // --- Admin Panel Logic ---
+    function openAdminPanel() {
+      draftItems = JSON.parse(JSON.stringify(appState.items));
+      document.getElementById('preventDuplicateToggle').checked = !!appState.preventDuplicate;
+      document.getElementById('newAdminPasswordInput').value = '';
+      renderAdminItemsTable();
+      renderAdminLogsTable();
+      adminModal.classList.remove('hidden');
+      adminModal.classList.add('flex');
+    }
+
+    function calculateRealPercentages(items) {
+      let totalEligibleWeight = 0;
+      items.forEach(item => {
+        const w = Math.max(0, Number(item.weight) || 0);
+        const hasStock = item.unlimited || Number(item.stock) > 0;
+        if (w > 0 && hasStock) totalEligibleWeight += w;
+      });
+      return items.map(item => {
+        const w = Math.max(0, Number(item.weight) || 0);
+        const hasStock = item.unlimited || Number(item.stock) > 0;
+        if (!hasStock || w === 0 || totalEligibleWeight === 0) return "0.0%";
+        return ((w / totalEligibleWeight) * 100).toFixed(1) + "%";
+      });
+    }
+
+    function renderAdminItemsTable() {
+      const tbody = document.getElementById('adminItemsTbody');
+      const percentages = calculateRealPercentages(draftItems);
+
+      tbody.innerHTML = draftItems.map((item, idx) => `
+        <tr class="hover:bg-slate-50/70">
+          <td class="px-3 py-2">
+            <input type="color" value="${item.color || '#E2E8F0'}" data-idx="${idx}" data-field="color" class="item-input w-8 h-8 rounded cursor-pointer border-0 bg-transparent">
+          </td>
+          <td class="px-3 py-2">
+            <input type="text" value="${escapeHtml(item.name)}" data-idx="${idx}" data-field="name" class="item-input w-full px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold focus:border-slate-800 focus:outline-none">
+          </td>
+          <td class="px-3 py-2">
+            <input type="number" min="0" step="1" value="${item.weight}" data-idx="${idx}" data-field="weight" class="item-input w-20 px-2 py-1.5 rounded-lg border border-slate-200 text-xs text-right font-mono focus:border-slate-800 focus:outline-none">
+          </td>
+          <td class="px-3 py-2 text-right font-mono text-xs font-bold ${percentages[idx] === '0.0%' ? 'text-slate-300' : 'text-indigo-600'}">
+            ${percentages[idx]}
+          </td>
+          <td class="px-3 py-2">
+            <div class="flex items-center gap-1.5">
+              <input type="number" min="0" step="1" value="${item.stock}" ${item.unlimited ? 'disabled' : ''} data-idx="${idx}" data-field="stock" class="item-input w-16 px-2 py-1 rounded-lg border border-slate-200 text-xs text-right font-mono disabled:bg-slate-100 disabled:text-slate-400">
+              <label class="flex items-center gap-1 text-[11px] text-slate-600 cursor-pointer whitespace-nowrap">
+                <input type="checkbox" ${item.unlimited ? 'checked' : ''} data-idx="${idx}" data-field="unlimited" class="item-checkbox rounded">
+                무제한
+              </label>
+            </div>
+          </td>
+          <td class="px-3 py-2 text-center">
+            <button data-idx="${idx}" class="delete-item-btn text-slate-400 hover:text-rose-500 transition text-sm">🗑️</button>
+          </td>
+        </tr>
+      `).join('');
+
+      // Attach listeners
+      tbody.querySelectorAll('.item-input').forEach(input => {
+        input.addEventListener('input', (e) => {
+          const idx = Number(e.target.dataset.idx);
+          const field = e.target.dataset.field;
+          if (field === 'weight' || field === 'stock') {
+            draftItems[idx][field] = Math.max(0, Number(e.target.value) || 0);
+          } else {
+            draftItems[idx][field] = e.target.value;
+          }
+          // Update percentages live
+          const pcts = calculateRealPercentages(draftItems);
+          tbody.querySelectorAll('tr').forEach((tr, rIdx) => {
+            const pctCell = tr.children[3];
+            pctCell.textContent = pcts[rIdx];
+            pctCell.className = `px-3 py-2 text-right font-mono text-xs font-bold ${pcts[rIdx] === '0.0%' ? 'text-slate-300' : 'text-indigo-600'}`;
+          });
+        });
+      });
+
+      tbody.querySelectorAll('.item-checkbox').forEach(cb => {
+        cb.addEventListener('change', (e) => {
+          const idx = Number(e.target.dataset.idx);
+          draftItems[idx].unlimited = e.target.checked;
+          renderAdminItemsTable();
+        });
+      });
+
+      tbody.querySelectorAll('.delete-item-btn').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          if (draftItems.length <= 2) {
+            showToast("최소 2개 이상의 상품이 필요합니다.");
+            return;
+          }
+          const idx = Number(e.currentTarget.dataset.idx);
+          draftItems.splice(idx, 1);
+          renderAdminItemsTable();
+        });
+      });
+    }
+
+    function renderAdminLogsTable() {
+      const tbody = document.getElementById('adminLogsTbody');
+      const logs = [...appState.logs].sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+      document.getElementById('adminLogsCount').textContent = `전체 기록 ${logs.length}건`;
+
+      if (logs.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="4" class="text-center py-6 text-slate-400">기록이 없습니다.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = logs.map((log, i) => `
+        <tr class="hover:bg-slate-50">
+          <td class="px-3 py-2 text-slate-400">${logs.length - i}</td>
+          <td class="px-3 py-2 font-semibold text-slate-800">${escapeHtml(log.name)}</td>
+          <td class="px-3 py-2 font-bold text-amber-700">${escapeHtml(log.prize)}</td>
+          <td class="px-3 py-2 text-slate-500">${formatDateTime(log.timestamp)}</td>
+        </tr>
+      `).join('');
+    }
+
+    async function saveAdminSettings() {
+      const newPw = document.getElementById('newAdminPasswordInput').value.trim();
+      const preventDup = document.getElementById('preventDuplicateToggle').checked;
+      const finalPw = newPw ? newPw : appState.adminPassword;
+
+      const payload = {
+        items: draftItems.map(it => ({
+          id: it.id || ('i_' + Math.random().toString(36).slice(2, 8)),
+          name: it.name.trim() || "상품",
+          weight: Math.max(0, Number(it.weight) || 0),
+          stock: Math.max(0, Number(it.stock) || 0),
+          unlimited: !!it.unlimited,
+          color: it.color || "#E2E8F0"
+        })),
+        preventDuplicate: preventDup,
+        adminPassword: finalPw,
+        updatedAt: Date.now()
+      };
+
+      if (firebaseReady && currentUser) {
+        try {
+          const settingsRef = doc(db, 'artifacts', appId, 'public', 'data', 'roulette_settings', 'main');
+          await setDoc(settingsRef, payload);
+          showToast("설정이 저장되었습니다! 모든 참여자에게 즉시 반영됩니다.");
+        } catch (err) {
+          console.error(err);
+          showToast("설정 저장에 실패했습니다.");
+        }
+      } else {
+        appState.items = payload.items;
+        appState.preventDuplicate = payload.preventDuplicate;
+        appState.adminPassword = payload.adminPassword;
+        drawWheel();
+        showToast("설정이 저장되었습니다. (로컬 모드)");
+      }
+      adminModal.classList.add('hidden');
+      adminModal.classList.remove('flex');
+    }
+
+    function exportLogsToCSV() {
+      const logs = [...appState.logs].sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+      if (logs.length === 0) {
+        showToast("다운로드할 기록이 없습니다.");
+        return;
+      }
+      let csv = "\uFEFF번호,참여자,당첨상품,일시\n";
+      logs.forEach((log, idx) => {
+        const cleanName = `"${String(log.name).replace(/"/g, '""')}"`;
+        const cleanPrize = `"${String(log.prize).replace(/"/g, '""')}"`;
+        csv += `${logs.length - idx},${cleanName},${cleanPrize},"${formatDateTime(log.timestamp)}"\n`;
+      });
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `행운의선물룰렛_당첨기록_${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast("CSV 파일이 다운로드되었습니다.");
+    }
+
+    async function resetAllLogs() {
+      if (firebaseReady && currentUser) {
+        try {
+          const logsRef = collection(db, 'artifacts', appId, 'public', 'data', 'roulette_logs');
+          const snap = await getDocs(logsRef);
+          const promises = [];
+          snap.forEach(d => promises.push(deleteDoc(d.ref)));
+          await Promise.all(promises);
+          showToast("모든 당첨 기록이 초기화되었습니다.");
+        } catch (err) {
+          console.error(err);
+          showToast("기록 초기화 중 오류가 발생했습니다.");
+        }
+      } else {
+        appState.logs = [];
+        renderRecentWinners();
+        renderAdminLogsTable();
+        showToast("모든 당첨 기록이 초기화되었습니다.");
+      }
+    }
+
+    // --- Event Listeners ---
+    spinBtn.addEventListener('click', handleSpin);
+    participantInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') handleSpin();
+    });
+
+    muteBtn.addEventListener('click', () => {
+      isMuted = !isMuted;
+      muteBtn.textContent = isMuted ? "🔇" : "🔊";
+      showToast(isMuted ? "소리가 꺼졌습니다." : "소리가 켜졌습니다.");
+    });
+
+    shareBtn.addEventListener('click', () => {
+      const url = window.location.href;
+      const temp = document.createElement('textarea');
+      temp.value = url;
+      temp.style.position = 'fixed';
+      temp.style.opacity = '0';
+      document.body.appendChild(temp);
+      temp.focus();
+      temp.select();
+      try {
+        document.execCommand('copy');
+        showToast("링크가 복사되었습니다! 카톡에 붙여넣기 하세요.");
+      } catch (e) {
+        showToast("링크 복사에 실패했습니다.");
+      }
+      document.body.removeChild(temp);
+    });
+
+    document.getElementById('closeResultBtn').addEventListener('click', () => {
+      resultModal.classList.add('hidden');
+      resultModal.classList.remove('flex');
+    });
+
+    // Admin Auth Modal
+    adminBtn.addEventListener('click', () => {
+      document.getElementById('adminPasswordInput').value = '';
+      document.getElementById('passwordError').classList.add('hidden');
+      passwordModal.classList.remove('hidden');
+      passwordModal.classList.add('flex');
+      setTimeout(() => document.getElementById('adminPasswordInput').focus(), 100);
+    });
+
+    document.getElementById('cancelPasswordBtn').addEventListener('click', () => {
+      passwordModal.classList.add('hidden');
+      passwordModal.classList.remove('flex');
+    });
+
+    function verifyAdminPassword() {
+      const entered = document.getElementById('adminPasswordInput').value;
+      if (entered === String(appState.adminPassword)) {
+        passwordModal.classList.add('hidden');
+        passwordModal.classList.remove('flex');
+        openAdminPanel();
+      } else {
+        document.getElementById('passwordError').classList.remove('hidden');
+      }
+    }
+
+    document.getElementById('submitPasswordBtn').addEventListener('click', verifyAdminPassword);
+    document.getElementById('adminPasswordInput').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') verifyAdminPassword();
+    });
+
+    // Admin Panel Controls
+    document.getElementById('closeAdminBtn').addEventListener('click', () => {
+      adminModal.classList.add('hidden');
+      adminModal.classList.remove('flex');
+    });
+    document.getElementById('cancelAdminBtn').addEventListener('click', () => {
+      adminModal.classList.add('hidden');
+      adminModal.classList.remove('flex');
+    });
+    document.getElementById('saveSettingsBtn').addEventListener('click', saveAdminSettings);
+
+    document.getElementById('addItemBtn').addEventListener('click', () => {
+      const palette = ['#FCA5A5', '#FDBA74', '#FDE047', '#86EFAC', '#67E8F9', '#93C5FD', '#D8B4FE', '#F9A8D4'];
+      draftItems.push({
+        id: 'i_' + Math.random().toString(36).slice(2, 8),
+        name: "새 상품",
+        weight: 10,
+        stock: 5,
+        unlimited: false,
+        color: palette[draftItems.length % palette.length]
+      });
+      renderAdminItemsTable();
+    });
+
+    document.querySelectorAll('.admin-tab').forEach(tab => {
+      tab.addEventListener('click', () => {
+        document.querySelectorAll('.admin-tab').forEach(t => {
+          t.classList.remove('border-slate-900', 'text-slate-900', 'font-bold');
+          t.classList.add('border-transparent', 'text-slate-400', 'font-semibold');
+        });
+        tab.classList.add('border-slate-900', 'text-slate-900', 'font-bold');
+        tab.classList.remove('border-transparent', 'text-slate-400', 'font-semibold');
+
+        document.querySelectorAll('.admin-tab-content').forEach(c => c.classList.add('hidden'));
+        document.getElementById('tab-' + tab.dataset.tab).classList.remove('hidden');
+      });
+    });
+
+    document.getElementById('exportCsvBtn').addEventListener('click', exportLogsToCSV);
+    document.getElementById('resetLogsBtn').addEventListener('click', () => {
+      confirmModal.classList.remove('hidden');
+      confirmModal.classList.add('flex');
+    });
+    document.getElementById('confirmCancelBtn').addEventListener('click', () => {
+      confirmModal.classList.add('hidden');
+      confirmModal.classList.remove('flex');
+    });
+    document.getElementById('confirmOkBtn').addEventListener('click', async () => {
+      confirmModal.classList.add('hidden');
+      confirmModal.classList.remove('flex');
+      await resetAllLogs();
+    });
+
+    // --- Firebase Initialization & Real-Time Listeners ---
+    async function initFirebase() {
+      try {
+        if (typeof __firebase_config === 'undefined') {
+          syncDot.className = "w-2 h-2 rounded-full bg-amber-400";
+          syncText.textContent = "오프라인 미리보기 모드";
+          return;
+        }
+        const firebaseConfig = JSON.parse(__firebase_config);
+        const app = initializeApp(firebaseConfig);
+        db = getFirestore(app);
+        auth = getAuth(app);
+
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          await signInWithCustomToken(auth, __initial_auth_token);
+        } else {
+          await signInAnonymously(auth);
+        }
+
+        currentUser = auth.currentUser;
+        if (!currentUser) return;
+        firebaseReady = true;
+
+        syncDot.className = "w-2 h-2 rounded-full bg-emerald-500 animate-pulse";
+        syncText.textContent = "실시간 동기화 중";
+
+        const settingsRef = doc(db, 'artifacts', appId, 'public', 'data', 'roulette_settings', 'main');
+        const logsRef = collection(db, 'artifacts', appId, 'public', 'data', 'roulette_logs');
+
+        // Listen to settings
+        onSnapshot(settingsRef, (snap) => {
+          if (snap.exists()) {
+            const data = snap.data();
+            if (Array.isArray(data.items) && data.items.length > 0) {
+              appState.items = data.items;
+            }
+            if (typeof data.preventDuplicate === 'boolean') {
+              appState.preventDuplicate = data.preventDuplicate;
+            }
+            if (data.adminPassword) {
+              appState.adminPassword = data.adminPassword;
+            }
+            drawWheel();
+          } else {
+            // Seed initial defaults
+            setDoc(settingsRef, {
+              items: DEFAULT_ITEMS,
+              preventDuplicate: false,
+              adminPassword: "1234",
+              updatedAt: Date.now()
+            }).catch(() => {});
+          }
+        }, (err) => {
+          console.error("Settings snapshot error:", err);
+        });
+
+        // Listen to logs (fetch all, sort in JS memory)
+        onSnapshot(logsRef, (snap) => {
+          const list = [];
+          snap.forEach(d => list.push({ id: d.id, ...d.data() }));
+          appState.logs = list;
+          renderRecentWinners();
+          if (!adminModal.classList.contains('hidden')) {
+            renderAdminLogsTable();
+          }
+        }, (err) => {
+          console.error("Logs snapshot error:", err);
+        });
+
+      } catch (err) {
+        console.error("Firebase init failed:", err);
+        syncDot.className = "w-2 h-2 rounded-full bg-amber-400";
+        syncText.textContent = "로컬 모드 동작 중";
+      }
+    }
+
+    // --- Boot ---
+    window.addEventListener('resize', resizeWheelCanvas);
+    window.addEventListener('load', () => {
+      resizeWheelCanvas();
+      renderRecentWinners();
+      initFirebase();
+    });
+  </script>
+</body>
+</html>
